@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Turneu - {{ my_team }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <nav class="apple-nav">
+        <div class="nav-content">
+            <span class="nav-item">Mod Turneu</span>
+            <span class="nav-title">{{ my_team }}</span>
+            <div class="nav-actions">
+                <a href="/create-team" class="nav-link">< Înapoi la Echipă</a>
+                <a href="/logout" class="btn-logout">Ieșire</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container tournament-container">
+        {% if mode == 'setup' %}
+        <div class="setup-panel fade-in">
+            <h1>Configurează Turneul</h1>
+
+            <form method="POST" id="tournamentForm">
+                <div class="tournament-options">
+                    <div class="option-group">
+                        <label>Nume Turneu:</label>
+                        <input type="text" name="tournament_name" class="minimal-input" placeholder="ex. Cupa Campionilor" value="Cupa Campionilor">
+                    </div>
+
+                    <div class="option-group">
+                        <label>Mărime Turneu:</label>
+                        <select id="tournament-size" name="tournament_size" class="minimal-select">
+                            <option value="4">4 Echipe (Semifinale)</option>
+                            <option value="8" selected>8 Echipe (Sferturi)</option>
+                            <option value="16">16 Echipe (Optimi)</option>
+                            <option value="32">32 Echipe (16-imi)</option>
+                        </select>
+                    </div>
+
+                    <div class="option-group">
+                        <label>Acțiuni:</label>
+                        <div class="quick-actions">
+                            <button type="button" class="btn-secondary" onclick="selectRandom()">🎲 Random</button>
+                            <button type="button" class="btn-secondary" onclick="deselectAll()">❌ Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contor Echipe -->
+                <div class="selection-status" style="margin-bottom: 20px; font-weight: bold; color: #555;">
+                    Echipe selectate: <span id="count-display">1</span> / <span id="total-display">8</span>
+                    <span style="font-size: 0.8rem; color: #888; font-weight: normal;">(Inclusiv echipa ta)</span>
+                </div>
+
+                <div class="leagues-container">
+                    {% for league, teams in teams_by_league.items() %}
+                    <div class="league-section">
+                        <h3>{{ league }}</h3>
+                        <div class="team-grid-small">
+                            {% for team in teams %}
+                            <label class="team-checkbox">
+                                <input type="checkbox" name="teams" value="{{ team }}" class="team-cb">
+                                <span class="checkmark"></span>
+                                <span class="team-label">{{ team }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="sticky-footer">
+                    <button type="submit" id="btn-start" class="btn-minimal btn-large" disabled style="opacity: 0.5; cursor: not-allowed;">
+                        Selectează încă <span id="remaining-count">7</span> echipe
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+
+        <div class="bracket-view fade-in">
+            <div class="tournament-header">
+                <h2>{{ tournament_name }}</h2>
+                <h1 class="champion-title">Câștigător: <span class="highlight-text">{{ champion }}</span> 🏆</h1>
+            </div>
+
+            <div class="bracket-scroll">
+                <div class="bracket">
+                    {% for round in rounds %}
+                    <div class="round">
+                        <h3>{{ round.name }}</h3>
+                        <div class="match-list">
+                            {% for match in round.matches %}
+                            <div class="match-card {% if match.winner == my_team %}my-win{% endif %}" onclick='openMatchStats({{ match|tojson }})'>
+                                <div class="team-row {% if match.score_a > match.score_b %}winner{% endif %}">
+                                    <span class="t-name">{{ match.team_a }}</span>
+                                    <span class="t-score">{{ match.score_a }}</span>
+                                </div>
+                                <div class="team-row {% if match.score_b > match.score_a %}winner{% endif %}">
+                                    <span class="t-name">{{ match.team_b }}</span>
+                                    <span class="t-score">{{ match.score_b }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="tournament-actions" style="text-align: center; margin-top: 40px;">
+                <a href="/tournament" class="btn-minimal btn-large" style="text-decoration: none; display: inline-block;">Configurează Alt Turneu</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Modal Statistici -->
+    <div id="statsModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Statistici Meci</h2>
+            <div class="score-board">
+                <div class="team-box"><h3 id="mTeamA">A</h3><div class="big-score" id="mScoreA">0</div></div>
+                <div class="vs">VS</div>
+                <div class="team-box"><h3 id="mTeamB">B</h3><div class="big-score" id="mScoreB">0</div></div>
+            </div>
+            <div class="stats-bars">
+                <div class="stat-row">
+                    <span>Posesie</span>
+                    <div class="bar-container"><div class="bar-fill" id="posBar" style="width: 50%"></div></div>
+                    <div class="stat-values"><span id="posA">50%</span><span id="posB">50%</span></div>
+                </div>
+                <div class="stat-row">
+                    <span>Șuturi</span>
+                    <div class="stat-values-simple"><span id="shotsA">0</span> - <span id="shotsB">0</span></div>
+                </div>
+            </div>
+            <div class="scorers-section"><h4>Marcatori</h4><ul id="scorersList"></ul></div>
+        </div>
+    </div>
+
+    <script>
+        function updateCount() {
+            let size = parseInt($('#tournament-size').val());
+            let checked = $('.team-cb:checked').length;
+            let total = checked + 1; // +1 pentru echipa mea
+
+            $('#count-display').text(total);
+            $('#total-display').text(size);
+
+            let btn = $('#btn-start');
+            let remaining = size - total;
+
+            if (total === size) {
+                btn.prop('disabled', false);
+                btn.css('opacity', '1');
+                btn.css('cursor', 'pointer');
+                btn.text('Începe Competiția');
+
+                // Dezactivăm restul checkbox-urilor pentru a nu depăși limita
+                $('.team-cb:not(:checked)').prop('disabled', true);
+            } else {
+                btn.prop('disabled', true);
+                btn.css('opacity', '0.5');
+                btn.css('cursor', 'not-allowed');
+
+                if (total > size) {
+                    btn.text(`Prea multe echipe! Deselectează ${total - size}`);
+                    // Nu blocăm checkbox-urile aici, lăsăm utilizatorul să deselecteze
+                } else {
+                    btn.text(`Selectează încă ${remaining} echipe`);
+                    // Reactivăm checkbox-urile dacă mai e loc
+                    $('.team-cb').prop('disabled', false);
+                }
+            }
+        }
+
+        $(document).ready(function() {
+            updateCount();
+
+            $('#tournament-size').change(function() {
+                // Resetăm selecția când se schimbă mărimea pentru a evita confuzii
+                deselectAll();
+                updateCount();
+            });
+
+            $('.team-cb').change(function() {
+                // Verificare limită înainte de a permite bifarea
+                let size = parseInt($('#tournament-size').val());
+                let checked = $('.team-cb:checked').length;
+
+                // Dacă încercăm să bifăm peste limită
+                if ($(this).is(':checked') && (checked + 1) > size) {
+                    $(this).prop('checked', false);
+                    alert("Ai atins numărul maxim de echipe pentru acest turneu!");
+                }
+
+                updateCount();
+            });
+        });
+
+        function selectRandom() {
+            $('.team-cb').prop('checked', false);
+            $('.team-cb').prop('disabled', false); // Resetăm starea disabled
+
+            let size = parseInt($('#tournament-size').val());
+            let needed = size - 1;
+            let checkboxes = $('.team-cb').toArray();
+
+            for (let i = checkboxes.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [checkboxes[i], checkboxes[j]] = [checkboxes[j], checkboxes[i]];
+            }
+
+            for (let i = 0; i < needed; i++) {
+                if (checkboxes[i]) $(checkboxes[i]).prop('checked', true);
+            }
+            updateCount();
+        }
+
+        function deselectAll() {
+            $('.team-cb').prop('checked', false);
+            $('.team-cb').prop('disabled', false);
+            updateCount();
+        }
+
+        function openMatchStats(match) {
+            document.getElementById('mTeamA').innerText = match.team_a;
+            document.getElementById('mTeamB').innerText = match.team_b;
+            document.getElementById('mScoreA').innerText = match.score_a;
+            document.getElementById('mScoreB').innerText = match.score_b;
+            document.getElementById('posA').innerText = match.stats.possession[0] + "%";
+            document.getElementById('posB').innerText = match.stats.possession[1] + "%";
+            document.getElementById('posBar').style.width = match.stats.possession[0] + "%";
+            document.getElementById('shotsA').innerText = match.stats.shots[0];
+            document.getElementById('shotsB').innerText = match.stats.shots[1];
+            const list = document.getElementById('scorersList');
+            list.innerHTML = '';
+            if (match.stats.scorers.length > 0) {
+                match.stats.scorers.forEach(s => {
+                    let li = document.createElement('li');
+                    li.innerText = "⚽ " + s;
+                    list.appendChild(li);
+                });
+            } else { list.innerHTML = '<li>Niciun gol (0-0)</li>'; }
+            document.getElementById('statsModal').style.display = "flex";
+        }
+        function closeModal() { document.getElementById('statsModal').style.display = "none"; }
+        window.onclick = function(event) { if (event.target == document.getElementById('statsModal')) closeModal(); }
+    </script>
+</body>
+</html>

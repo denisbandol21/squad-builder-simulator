@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Squad Builder Pro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="landing-container">
+        <header class="fade-in">
+            <h1>Squad Builder Pro</h1>
+        </header>
+
+        <section class="description fade-in delay-1">
+            <p>
+                Creează echipa supremă folosind jucători reali din cele mai puternice campionate ale lumii.
+                Alege tactica, așază jucătorii în teren și demonstrează că ești cel mai bun antrenor.
+            </p>
+            <p>
+                Simulează turnee spectaculoase și condu-ți echipa spre trofeu!
+            </p>
+        </section>
+
+        {% if db_empty %}
+        <section class="update-db-section fade-in delay-2" style="margin-top: 30px; padding: 20px; background: #fff3cd; border-radius: 12px; border: 1px solid #ffeeba;">
+            <h3 style="color: #856404;">Bun venit!</h3>
+            <p>Pentru a începe, avem nevoie să descărcăm ultimele informații despre jucători.</p>
+            <a href="/update_db_api" class="btn-minimal" style="background: #e67e22; text-align: center; display: block; margin-top: 10px; text-decoration: none;">
+                Descarcă Jucătorii
+            </a>
+        </section>
+        {% else %}
+        <section class="login-form fade-in delay-2">
+            <h2>Începe Cariera</h2>
+            <form action="/" method="POST">
+                <div class="form-group">
+                    <label for="nickname">Nume Antrenor</label>
+                    <input type="text" id="nickname" name="nickname" required placeholder="ex. Jose Mourinho">
+                </div>
+                <div class="form-group">
+                    <label for="team_name">Numele Echipei Tale</label>
+                    <input type="text" id="team_name" name="team_name" required placeholder="ex. Galacticii FC">
+                </div>
+                <button type="submit" class="btn-minimal">Creează Echipa</button>
+            </form>
+            <div style="margin-top: 20px; text-align: center;">
+                <a href="/update_db_api" style="color: #86868b; font-size: 0.8rem; text-decoration: none;">Actualizează lista de jucători</a>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</body>
+</html>

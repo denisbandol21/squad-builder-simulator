@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Editor Echipă - {{ team_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="apple-nav">
+        <div class="nav-content">
+            <span class="nav-item">Antrenor: {{ coach }}</span>
+            <span class="nav-title">{{ team_name }}</span>
+            <div class="nav-actions">
+                <a href="/tournament" class="nav-link" id="btn-tournament">Mergi la Turneu ></a>
+                <a href="/logout" class="btn-logout">Ieșire</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <div class="sidebar glass-panel">
+            <h3>Caută Jucători</h3>
+            <div class="search-controls">
+                <input type="text" id="player-search" placeholder="Nume jucător..." class="minimal-input">
+
+                <div class="filters-grid">
+                    <select id="position-filter" class="minimal-select">
+                        <option value="ALL">Toate Pozițiile</option>
+                        <option value="GK">Portari (GK)</option>
+                        <option value="DEF">Fundași (DEF)</option>
+                        <option value="MID">Mijlocași (MID)</option>
+                        <option value="FWD">Atacanți (FWD)</option>
+                    </select>
+
+                    <select id="league-filter" class="minimal-select">
+                        <option value="ALL">Toate Ligile</option>
+                        {% for league in leagues %}
+                        <option value="{{ league }}">{{ league }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select id="team-filter" class="minimal-select" disabled>
+                        <option value="ALL">Toate Echipele</option>
+                    </select>
+                </div>
+            </div>
+            <div id="search-results" class="player-list">
+                <p class="placeholder-text">Începe să tastezi sau selectează o echipă...</p>
+            </div>
+        </div>
+
+        <div class="pitch-area">
+            <div class="formation-selector">
+                <label>Formație: </label>
+                <select id="formation-select" class="minimal-select-small">
+                    <optgroup label="4 Fundași">
+                        <option value="4-3-3">4-3-3 Attack</option>
+                        <option value="4-3-3-holding">4-3-3 Holding</option>
+                        <option value="4-4-2">4-4-2 Flat</option>
+                        <option value="4-2-3-1">4-2-3-1 Wide</option>
+                        <option value="4-1-2-1-2">4-1-2-1-2 Narrow</option>
+                    </optgroup>
+                    <optgroup label="3 Fundași">
+                        <option value="3-5-2">3-5-2</option>
+                        <option value="3-4-3">3-4-3 Flat</option>
+                    </optgroup>
+                    <optgroup label="5 Fundași">
+                        <option value="5-3-2">5-3-2</option>
+                        <option value="5-2-3">5-2-3</option>
+                    </optgroup>
+                </select>
+            </div>
+            <div class="pitch" id="pitch-board"></div>
+        </div>
+    </div>
+
+    <script>
+        const savedLineup = {{ saved_lineup|tojson|safe }};
+        const teamsByLeague = {{ teams_by_league|tojson|safe }};
+        let placedPlayers = {};
+        let slotData = {};
+
+        for (let slot in savedLineup) {
+            let p = savedLineup[slot];
+            placedPlayers[p.id] = true;
+            slotData[slot] = p;
+        }
+
+        const formations = {
+            "4-3-3": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LB", top: "70%", left: "15%"}, {pos: "CB", top: "75%", left: "35%"},
+                {pos: "CB", top: "75%", left: "65%"}, {pos: "RB", top: "70%", left: "85%"}, {pos: "CM", top: "50%", left: "30%"},
+                {pos: "CAM", top: "40%", left: "50%"}, {pos: "CM", top: "50%", left: "70%"}, {pos: "LW", top: "25%", left: "15%"},
+                {pos: "ST", top: "15%", left: "50%"}, {pos: "RW", top: "25%", left: "85%"}
+            ],
+            "4-3-3-holding": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LB", top: "70%", left: "15%"}, {pos: "CB", top: "75%", left: "35%"},
+                {pos: "CB", top: "75%", left: "65%"}, {pos: "RB", top: "70%", left: "85%"}, {pos: "CM", top: "45%", left: "30%"},
+                {pos: "CDM", top: "60%", left: "50%"}, {pos: "CM", top: "45%", left: "70%"}, {pos: "LW", top: "25%", left: "15%"},
+                {pos: "ST", top: "15%", left: "50%"}, {pos: "RW", top: "25%", left: "85%"}
+            ],
+            "4-4-2": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LB", top: "70%", left: "10%"}, {pos: "CB", top: "75%", left: "35%"},
+                {pos: "CB", top: "75%", left: "65%"}, {pos: "RB", top: "70%", left: "90%"}, {pos: "LM", top: "45%", left: "15%"},
+                {pos: "CM", top: "50%", left: "40%"}, {pos: "CM", top: "50%", left: "60%"}, {pos: "RM", top: "45%", left: "85%"},
+                {pos: "ST", top: "15%", left: "35%"}, {pos: "ST", top: "15%", left: "65%"}
+            ],
+            "4-2-3-1": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LB", top: "70%", left: "10%"}, {pos: "CB", top: "75%", left: "35%"},
+                {pos: "CB", top: "75%", left: "65%"}, {pos: "RB", top: "70%", left: "90%"}, {pos: "CDM", top: "60%", left: "35%"},
+                {pos: "CDM", top: "60%", left: "65%"}, {pos: "CAM", top: "40%", left: "50%"}, {pos: "LM", top: "40%", left: "15%"},
+                {pos: "RM", top: "40%", left: "85%"}, {pos: "ST", top: "15%", left: "50%"}
+            ],
+            "4-1-2-1-2": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LB", top: "70%", left: "15%"}, {pos: "CB", top: "75%", left: "35%"},
+                {pos: "CB", top: "75%", left: "65%"}, {pos: "RB", top: "70%", left: "85%"}, {pos: "CDM", top: "60%", left: "50%"},
+                {pos: "CM", top: "45%", left: "30%"}, {pos: "CM", top: "45%", left: "70%"}, {pos: "CAM", top: "30%", left: "50%"},
+                {pos: "ST", top: "15%", left: "35%"}, {pos: "ST", top: "15%", left: "65%"}
+            ],
+            "3-5-2": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "CB", top: "75%", left: "25%"}, {pos: "CB", top: "80%", left: "50%"},
+                {pos: "CB", top: "75%", left: "75%"}, {pos: "LM", top: "45%", left: "10%"}, {pos: "CDM", top: "60%", left: "40%"},
+                {pos: "CDM", top: "60%", left: "60%"}, {pos: "RM", top: "45%", left: "90%"}, {pos: "CAM", top: "35%", left: "50%"},
+                {pos: "ST", top: "15%", left: "35%"}, {pos: "ST", top: "15%", left: "65%"}
+            ],
+            "3-4-3": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "CB", top: "75%", left: "25%"}, {pos: "CB", top: "80%", left: "50%"},
+                {pos: "CB", top: "75%", left: "75%"}, {pos: "LM", top: "50%", left: "10%"}, {pos: "CM", top: "50%", left: "40%"},
+                {pos: "CM", top: "50%", left: "60%"}, {pos: "RM", top: "50%", left: "90%"}, {pos: "LW", top: "20%", left: "20%"},
+                {pos: "ST", top: "15%", left: "50%"}, {pos: "RW", top: "20%", left: "80%"}
+            ],
+            "5-3-2": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LWB", top: "65%", left: "10%"}, {pos: "CB", top: "75%", left: "30%"},
+                {pos: "CB", top: "80%", left: "50%"}, {pos: "CB", top: "75%", left: "70%"}, {pos: "RWB", top: "65%", left: "90%"},
+                {pos: "CM", top: "50%", left: "35%"}, {pos: "CM", top: "50%", left: "65%"}, {pos: "CAM", top: "40%", left: "50%"},
+                {pos: "ST", top: "15%", left: "35%"}, {pos: "ST", top: "15%", left: "65%"}
+            ],
+            "5-2-3": [
+                {pos: "GK", top: "88%", left: "50%"}, {pos: "LWB", top: "65%", left: "10%"}, {pos: "CB", top: "75%", left: "30%"},
+                {pos: "CB", top: "80%", left: "50%"}, {pos: "CB", top: "75%", left: "70%"}, {pos: "RWB", top: "65%", left: "90%"},
+                {pos: "CM", top: "50%", left: "40%"}, {pos: "CM", top: "50%", left: "60%"}, {pos: "LW", top: "20%", left: "20%"},
+                {pos: "ST", top: "15%", left: "50%"}, {pos: "RW", top: "20%", left: "80%"}
+            ]
+        };
+
+        function renderPitch(formationName) {
+            const pitch = $('#pitch-board');
+            pitch.empty();
+            const layout = formations[formationName];
+
+            layout.forEach((slotDef, index) => {
+                let slotId = formationName + "_" + index;
+                let content = `<div class="slot-label">${slotDef.pos}</div>`;
+                let draggableAttr = "";
+                let playerIdAttr = "";
+
+                if (slotData[slotId]) {
+                    let p = slotData[slotId];
+                    content = `<img src="${p.image}" class="player-face-full"><div class="player-name-tag">${p.name}</div>`;
+                    playerIdAttr = `data-player-id="${p.id}"`;
+                    draggableAttr = `draggable="true"`;
+                }
+
+                pitch.append(`
+                    <div class="player-slot" style="top: ${slotDef.top}; left: ${slotDef.left};"
+                         data-pos="${slotDef.pos}" data-slot-id="${slotId}" ${playerIdAttr} ${draggableAttr}>
+                        ${content}
+                    </div>
+                `);
+            });
+            reattachEvents();
+        }
+
+        function savePlayerToSlot(playerId, slotId) {
+            $.ajax({
+                url: '/save_lineup',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ player_id: playerId, slot: slotId }),
+                success: function(res) { console.log("Salvat!"); }
+            });
+        }
+
+        function reattachEvents() {
+            $('.player-slot').on('dragstart', function(e) {
+                let playerId = $(this).attr('data-player-id');
+                if (!playerId) { e.preventDefault(); return; }
+                let slotId = $(this).attr('data-slot-id');
+                let pData = slotData[slotId];
+                let dragData = { source: "pitch", slotId: slotId, ...pData };
+                e.originalEvent.dataTransfer.setData("text/plain", JSON.stringify(dragData));
+            });
+
+            $('.player-slot').on('dragover', function(e) { e.preventDefault(); $(this).addClass('highlight'); });
+            $('.player-slot').on('dragleave', function(e) { $(this).removeClass('highlight'); });
+
+            $('.player-slot').on('drop', function(e) {
+                e.preventDefault();
+                $(this).removeClass('highlight');
+
+                let rawData = e.originalEvent.dataTransfer.getData("text/plain");
+                if(!rawData) return;
+                let data = JSON.parse(rawData);
+
+                let targetSlot = $(this);
+                let targetSlotId = targetSlot.attr('data-slot-id');
+                let targetPlayerId = targetSlot.attr('data-player-id');
+
+                if (!data.source || data.source !== "pitch") {
+                    if (placedPlayers[data.id] && data.id != targetPlayerId) { alert("Jucătorul este deja în echipă!"); return; }
+                    if (targetPlayerId) delete placedPlayers[targetPlayerId];
+                    targetSlot.html(`<img src="${data.img}" class="player-face-full"><div class="player-name-tag">${data.name}</div>`);
+                    targetSlot.attr('data-player-id', data.id);
+                    targetSlot.attr('draggable', 'true');
+                    placedPlayers[data.id] = true;
+                    slotData[targetSlotId] = { id: data.id, name: data.name, image: data.img, position: data.pos };
+                    savePlayerToSlot(data.id, targetSlotId);
+                }
+                else if (data.source === "pitch") {
+                    let sourceSlotId = data.slotId;
+                    let sourceSlot = $(`.player-slot[data-slot-id='${sourceSlotId}']`);
+                    if (sourceSlotId === targetSlotId) return;
+                    let sourcePlayer = slotData[sourceSlotId];
+                    let targetPlayer = slotData[targetSlotId];
+
+                    targetSlot.html(`<img src="${sourcePlayer.image}" class="player-face-full"><div class="player-name-tag">${sourcePlayer.name}</div>`);
+                    targetSlot.attr('data-player-id', sourcePlayer.id);
+                    targetSlot.attr('draggable', 'true');
+                    slotData[targetSlotId] = sourcePlayer;
+                    savePlayerToSlot(sourcePlayer.id, targetSlotId);
+
+                    if (!targetPlayer) {
+                        sourceSlot.html(`<div class="slot-label">${sourceSlot.attr('data-pos')}</div>`);
+                        sourceSlot.removeAttr('data-player-id');
+                        sourceSlot.removeAttr('draggable');
+                        delete slotData[sourceSlotId];
+                         $.ajax({
+                            url: '/save_lineup',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify({ player_id: -1, slot: sourceSlotId }),
+                            success: function() {}
+                        });
+                    } else {
+                        sourceSlot.html(`<img src="${targetPlayer.image}" class="player-face-full"><div class="player-name-tag">${targetPlayer.name}</div>`);
+                        sourceSlot.attr('data-player-id', targetPlayer.id);
+                        sourceSlot.attr('draggable', 'true');
+                        slotData[sourceSlotId] = targetPlayer;
+                        savePlayerToSlot(targetPlayer.id, sourceSlotId);
+                    }
+                }
+            });
+        }
+
+        $(document).ready(function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            if(urlParams.get('error') === 'incomplete_squad') {
+                alert("Trebuie să ai minim 11 jucători în echipă pentru a intra în turneu!");
+            }
+
+            renderPitch("4-3-3");
+
+            $('#formation-select').change(function() {
+                if(confirm("Schimbarea formației poate afecta pozițiile salvate. Continui?")) {
+                    renderPitch($(this).val());
+                }
+            });
+
+            $('#league-filter').change(function() {
+                let league = $(this).val();
+                let teamSelect = $('#team-filter');
+                teamSelect.empty().append('<option value="ALL">Toate Echipele</option>');
+
+                if (league !== 'ALL' && teamsByLeague[league]) {
+                    teamsByLeague[league].forEach(team => {
+                        teamSelect.append(`<option value="${team}">${team}</option>`);
+                    });
+                    teamSelect.prop('disabled', false);
+                } else {
+                    teamSelect.prop('disabled', true);
+                }
+                performSearch();
+            });
+
+            $('#team-filter').change(performSearch);
+
+            function performSearch() {
+                let query = $('#player-search').val();
+                let pos = $('#position-filter').val();
+                let league = $('#league-filter').val();
+                let team = $('#team-filter').val();
+
+                if (query.length > 0 || team !== 'ALL' || (league !== 'ALL' && query.length > 0)) {
+                    $.getJSON('/search_player', { q: query, pos: pos, league: league, team: team }, function(data) {
+                        let html = '';
+                        if(data.length === 0) html = '<p class="no-results">Niciun jucător găsit.</p>';
+                        else {
+                            data.forEach(p => {
+                                let style = placedPlayers[p.id] ? 'opacity: 0.5' : '';
+                                html += `<div class="player-card" draggable="true" style="${style}" data-id="${p.id}" data-name="${p.name}" data-pos="${p.position}" data-img="${p.image}">
+                                    <img src="${p.image}"><div class="info"><div class="name">${p.name}</div><div class="meta">${p.position} • ${p.team}</div></div>
+                                </div>`;
+                            });
+                        }
+                        $('#search-results').html(html);
+                    });
+                } else {
+                    $('#search-results').html('<p class="placeholder-text">Selectează o echipă sau caută un nume...</p>');
+                }
+            }
+
+            $('#player-search').on('input', performSearch);
+            $('#position-filter').change(performSearch);
+
+            $(document).on('dragstart', '.player-card', function(e) {
+                e.originalEvent.dataTransfer.setData("text/plain", JSON.stringify($(this).data()));
+            });
+        });
+    </script>
+</body>
+</html>
